@@ -854,3 +854,294 @@
   </script>
 </body>
 </html>
+
+<!-- ==================== 스마트워크랩 통합 AI 챗봇 & 설문 위젯 ==================== -->
+<style>
+  #swl-fab-wrap {
+    position: fixed; right: 20px; bottom: 20px; z-index: 9998;
+    display: flex; flex-direction: column; gap: 10px; align-items: flex-end;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  }
+  .swl-fab {
+    border: none; border-radius: 999px; padding: 13px 18px; font-size: 14px; font-weight: 700;
+    cursor: pointer; color: #fff; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
+    transition: transform 0.15s ease;
+  }
+  .swl-fab:hover { transform: translateY(-2px); }
+  #swl-btn-chat { background: #1e3a8a; }
+  #swl-btn-survey { background: #0f766e; }
+
+  #swl-overlay {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px);
+    align-items: center; justify-content: center; padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  }
+  #swl-overlay.open { display: flex; }
+  #swl-modal {
+    width: 100%; max-width: 440px; height: 82vh; max-height: 660px;
+    background: #fff; border-radius: 18px; overflow: hidden;
+    display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  }
+  .swl-header {
+    background: #1e3a8a; color: #fff; padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .swl-tabs { display: flex; gap: 6px; }
+  .swl-tab {
+    background: rgba(255,255,255,0.18); color: #e2e8f0; border: none;
+    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .swl-tab.active { background: #fff; color: #1e3a8a; }
+  #swl-close {
+    background: transparent; border: none; color: #fff; font-size: 20px; cursor: pointer; line-height: 1;
+  }
+  .swl-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+  .swl-panel.active { display: flex; }
+
+  /* 챗봇 영역 */
+  #swl-messages {
+    flex: 1; overflow-y: auto; padding: 14px; background: #f8fafc;
+    display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5;
+  }
+  .swl-msg { max-width: 82%; padding: 10px 13px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+  .swl-msg.bot { align-self: flex-start; background: #fff; color: #1e293b; border: 1px solid #e2e8f0; }
+  .swl-msg.user { align-self: flex-end; background: #2563eb; color: #fff; }
+  .swl-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #fff; border-top: 1px solid #e2e8f0; }
+  .swl-chip {
+    background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 999px;
+    padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .swl-chat-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #f1f5f9; background: #fff; }
+  .swl-chat-bar input {
+    flex: 1; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; outline: none;
+  }
+  .swl-chat-bar button {
+    background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 0 16px; font-weight: 600; cursor: pointer;
+  }
+
+  /* 설문 영역 */
+  #swl-survey-form {
+    flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #f8fafc;
+  }
+  .swl-field label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+  .swl-field input, .swl-field select, .swl-field textarea {
+    width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cbd5e1;
+    border-radius: 8px; font-size: 14px; background: #fff;
+  }
+  #swl-survey-submit {
+    background: #0f766e; color: #fff; border: none; border-radius: 10px;
+    padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px;
+  }
+  #swl-survey-submit:disabled { background: #94a3b8; }
+  #swl-survey-status { font-size: 13px; text-align: center; min-height: 18px; }
+</style>
+
+<div id="swl-fab-wrap">
+  <button id="swl-btn-survey" class="swl-fab" type="button">📝 상담·설문 신청</button>
+  <button id="swl-btn-chat" class="swl-fab" type="button">💬 AI 상담하기</button>
+</div>
+
+<div id="swl-overlay" role="dialog" aria-modal="true">
+  <div id="swl-modal">
+    <div class="swl-header">
+      <div class="swl-tabs">
+        <button class="swl-tab active" data-tab="chat" type="button">💬 AI 상담</button>
+        <button class="swl-tab" data-tab="survey" type="button">📝 상담·설문 신청</button>
+      </div>
+      <button id="swl-close" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <!-- AI 챗봇 패널 -->
+    <div id="swl-panel-chat" class="swl-panel active">
+      <div id="swl-messages">
+        <div class="swl-msg bot">안녕하세요! 스마트워크랩 AI 상담 비서입니다.
+궁금한 내용을 입력하시거나 아래 버튼을 눌러 주세요.</div>
+      </div>
+      <div class="swl-chips">
+        <button class="swl-chip" type="button">주요 강의 분야</button>
+        <button class="swl-chip" type="button">강의료 기준</button>
+        <button class="swl-chip" type="button">출강 및 진행 방식</button>
+      </div>
+      <div class="swl-chat-bar">
+        <input id="swl-chat-input" type="text" placeholder="문의 내용을 입력하세요..." autocomplete="off" />
+        <button id="swl-chat-send" type="button">전송</button>
+      </div>
+    </div>
+
+    <!-- 설문·상담 신청 패널 -->
+    <div id="swl-panel-survey" class="swl-panel">
+      <form id="swl-survey-form">
+        <div class="swl-field">
+          <label>성함 *</label>
+          <input name="name" type="text" required placeholder="예: 홍길동" />
+        </div>
+        <div class="swl-field">
+          <label>소속 / 기관명</label>
+          <input name="org" type="text" placeholder="예: 세종시 ○○센터 / 개인" />
+        </div>
+        <div class="swl-field">
+          <label>연락처 또는 이메일 *</label>
+          <input name="contact" type="text" required placeholder="010-0000-0000 또는 이메일" />
+        </div>
+        <div class="swl-field">
+          <label>희망 프로그램 *</label>
+          <select name="program" required>
+            <option value="AI 업무 자동화 & 스마트 행정 실무">직장인·공공기관 AI 업무 자동화</option>
+            <option value="소상공인 SNS·숏폼 & 바이브 코딩">소상공인 SNS·숏폼 & 바이브 코딩</option>
+            <option value="시니어·입문자 디지털 안심 교실">시니어·입문자 디지털 안심 교실</option>
+            <option value="맞춤형 출강 및 기타 문의">맞춤형 출강 및 기타 문의</option>
+          </select>
+        </div>
+        <div class="swl-field">
+          <label>예상 인원</label>
+          <input name="headcount" type="text" placeholder="예: 10명 내외 / 개인 1명" />
+        </div>
+        <div class="swl-field">
+          <label>희망 진행 방식</label>
+          <select name="mode">
+            <option value="대면 오프라인">대면 오프라인</option>
+            <option value="비대면 온라인(Zoom)">비대면 온라인(Zoom)</option>
+            <option value="협의 희망">협의 희망</option>
+          </select>
+        </div>
+        <div class="swl-field">
+          <label>희망 일정 및 문의사항</label>
+          <textarea name="note" rows="3" placeholder="희망 날짜, 지역, 궁금한 점을 자유롭게 남겨주세요."></textarea>
+        </div>
+        <button id="swl-survey-submit" type="submit">신청서 제출하기</button>
+        <div id="swl-survey-status"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    // 1단계에서 배포한 Apps Script 웹 앱(/exec) 주소로 교체하세요
+    const SWL_API_URL = 'https://script.google.com/macros/s/AKfycbwPwPU1VVe52PdppOANRkjqUfUmqb9euptCS4-cKcdNilRYpfFpeBOTvgAFeKgc8-g4cQ/exec';
+
+    const overlay = document.getElementById('swl-overlay');
+    const tabs = document.querySelectorAll('.swl-tab');
+    const panels = {
+      chat: document.getElementById('swl-panel-chat'),
+      survey: document.getElementById('swl-panel-survey')
+    };
+
+    function openModal(tabName) {
+      overlay.classList.add('open');
+      switchTab(tabName);
+    }
+    function closeModal() {
+      overlay.classList.remove('open');
+    }
+    function switchTab(tabName) {
+      tabs.forEach(function (t) {
+        t.classList.toggle('active', t.getAttribute('data-tab') === tabName);
+      });
+      Object.keys(panels).forEach(function (k) {
+        panels[k].classList.toggle('active', k === tabName);
+      });
+    }
+
+    document.getElementById('swl-btn-chat').addEventListener('click', function () { openModal('chat'); });
+    document.getElementById('swl-btn-survey').addEventListener('click', function () { openModal('survey'); });
+    document.getElementById('swl-close').addEventListener('click', closeModal);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () { switchTab(t.getAttribute('data-tab')); });
+    });
+
+    // 챗봇 전송 로직 (CORS 오류 방지를 위해 text/plain 사용)
+    const msgBox = document.getElementById('swl-messages');
+    const chatInput = document.getElementById('swl-chat-input');
+    const chatSend = document.getElementById('swl-chat-send');
+    let chatBusy = false;
+
+    function addBubble(text, role) {
+      const div = document.createElement('div');
+      div.className = 'swl-msg ' + role;
+      div.textContent = text;
+      msgBox.appendChild(div);
+      msgBox.scrollTop = msgBox.scrollHeight;
+      return div;
+    }
+
+    async function sendChat(preset) {
+      if (chatBusy) return;
+      const text = (preset !== undefined ? preset : chatInput.value).trim();
+      if (!text) return;
+
+      addBubble(text, 'user');
+      if (preset === undefined) chatInput.value = '';
+      chatBusy = true;
+      chatSend.disabled = true;
+      const loading = addBubble('답변을 작성하고 있습니다...', 'bot');
+
+      try {
+        const res = await fetch(SWL_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify({ action: 'chat', message: text })
+        });
+        const data = await res.json();
+        loading.textContent = data.reply || data.error || '응답을 불러오지 못했습니다.';
+      } catch (err) {
+        loading.textContent = '서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+      } finally {
+        chatBusy = false;
+        chatSend.disabled = false;
+        msgBox.scrollTop = msgBox.scrollHeight;
+      }
+    }
+
+    chatSend.addEventListener('click', function () { sendChat(); });
+    chatInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChat(); }
+    });
+    document.querySelectorAll('.swl-chip').forEach(function (chip) {
+      chip.addEventListener('click', function () { sendChat(chip.textContent); });
+    });
+
+    // 설문 제출 로직
+    const surveyForm = document.getElementById('swl-survey-form');
+    const surveyBtn = document.getElementById('swl-survey-submit');
+    const surveyStatus = document.getElementById('swl-survey-status');
+
+    surveyForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      surveyBtn.disabled = true;
+      surveyStatus.style.color = '#334155';
+      surveyStatus.textContent = '접수 중입니다...';
+
+      const formData = new FormData(surveyForm);
+      const payload = { action: 'survey' };
+      formData.forEach(function (v, k) { payload[k] = v; });
+
+      try {
+        const res = await fetch(SWL_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.ok) {
+          surveyStatus.style.color = '#0f766e';
+          surveyStatus.textContent = data.message;
+          surveyForm.reset();
+        } else {
+          surveyStatus.style.color = '#b91c1c';
+          surveyStatus.textContent = data.error || '접수 중 오류가 발생했습니다.';
+        }
+      } catch (err) {
+        surveyStatus.style.color = '#b91c1c';
+        surveyStatus.textContent = '전송 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+      } finally {
+        surveyBtn.disabled = false;
+      }
+    });
+  })();
+</script>
+<!-- ==================== // 스마트워크랩 통합 위젯 ==================== -->
